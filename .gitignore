@@ -1,0 +1,22 @@
+# 가상환경
+.venv/
+venv/
+
+# 파이썬이 자동으로 만드는 파일
+__pycache__/
+*.pyc
+
+# PyCharm 설정
+.idea/
+
+# 비밀번호, 비밀 키
+.env
+
+# 프로그램이 실행되면서 만드는 파일 (사진에 사람이 찍힘)
+logs/
+snapshots/
+recordings/
+
+# 용량이 큰 파일
+*.mp4
+*.pt
