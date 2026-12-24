@@ -1,0 +1,22 @@
+/* 모든 페이지가 같이 쓰는 디자인 (팀장만 고친다) */
+:root { --paper: #eef3f7; --panel: white; --text: #17283b; --muted: #455a70; --line: #cad6e2; --accent: #1b5b52; --radius: 14px; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+h1, h2, p { margin: 0; }
+h1 { margin-bottom: 24px; font-size: clamp(26px, 4vw, 40px); }
+h2 { font-size: 20px; }
+.shell { max-width: 1380px; margin: auto; padding: 28px clamp(16px, 4vw, 56px); }
+.panel { padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+
+/* 상단 메뉴 */
+.nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px clamp(16px, 4vw, 56px); border-bottom: 1px solid var(--line); background: var(--panel); }
+.nav a { padding: 8px 14px; border-radius: 8px; color: var(--text); text-decoration: none; font-weight: 650; }
+.nav a:hover { background: var(--paper); }
+.nav a.on { background: var(--accent); color: white; }
+
+/* 입력칸, 버튼 */
+button, input, select { min-height: 42px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: inherit; font: inherit; }
+button { cursor: pointer; font-weight: 650; }
+button.primary { border-color: var(--accent); background: var(--accent); color: white; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

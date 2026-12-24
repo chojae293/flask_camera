@@ -1,0 +1,5 @@
+/* 홈 페이지에서만 쓰는 디자인 */
+.cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.cards a { color: inherit; text-decoration: none; }
+.cards a:hover { border-color: var(--accent); }
+.cards p { color: var(--muted); }

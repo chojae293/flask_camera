@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}카메라{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/common.css">
+  {% block css %}{% endblock %}
+</head>
+<body>
+{% include "common/nav.html" %}
+<main class="shell">
+{% block content %}{% endblock %}
+</main>
+{% block script %}{% endblock %}
+</body>
+</html>
