@@ -1,0 +1,7 @@
+<nav class="nav">
+  <a href="/" {% if request.path == "/" %}class="on"{% endif %}>홈</a>
+  <a href="/view" {% if request.path == "/view" %}class="on"{% endif %}>영상 추가·보기</a>
+  <a href="/search" {% if request.path == "/search" %}class="on"{% endif %}>탐지 검색</a>
+  <a href="/total" {% if request.path == "/total" %}class="on"{% endif %}>탐지 합계</a>
+  <a href="/area" {% if request.path == "/area" %}class="on"{% endif %}>구역 설정</a>
+</nav>
