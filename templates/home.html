@@ -1,0 +1,14 @@
+{% extends "common/layout.html" %}
+
+{% block title %}홈{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/css/home.css">{% endblock %}
+
+{% block content %}
+<h1>카메라 탐지 시스템</h1>
+<div class="cards">
+  <a class="panel" href="/view"><h2>영상 추가·보기</h2><p>카메라를 추가하고 영상을 봅니다.</p></a>
+  <a class="panel" href="/search"><h2>탐지 검색</h2><p>탐지된 기록을 찾습니다.</p></a>
+  <a class="panel" href="/total"><h2>탐지 합계</h2><p>탐지된 개수를 계산합니다.</p></a>
+  <a class="panel" href="/area"><h2>구역 설정</h2><p>탐지할 구역을 정합니다.</p></a>
+</div>
+{% endblock %}
