@@ -7,12 +7,20 @@
 <main class="camera-view">
   <h1>영상 추가·보기</h1>
   <section class="camera-view__panel" aria-label="영상 보기">
+    <form id="view-add-form" class="camera-view__registration">
+      <label for="view-camera-name">카메라 이름</label>
+      <input id="view-camera-name" name="name" required maxlength="20" pattern="[A-Za-z0-9]{1,20}" autocomplete="off" title="영문자와 숫자로 1~20자 입력해 주세요.">
+      <label for="view-camera-address">카메라 주소</label>
+      <input id="view-camera-address" name="address" required autocomplete="off" spellcheck="false" placeholder="예: 192.168.0.23 또는 192.168.0.50:8080/video">
+      <button type="submit">카메라 등록</button>
+    </form>
     <div class="camera-view__toolbar">
       <label class="camera-view__picker-label" for="view-camera-picker">카메라</label>
       <select id="view-camera-picker" disabled>
         <option value="">카메라 불러오는 중</option>
       </select>
       <button id="view-all" type="button" disabled>모두 보기</button>
+      <button id="view-delete" class="camera-view__delete" type="button" disabled>카메라 삭제</button>
       <span id="view-count" class="camera-view__count" aria-live="polite">카메라 0대</span>
     </div>
 
@@ -35,10 +43,12 @@
 (() => {
   const picker = document.querySelector("#view-camera-picker");
   const allButton = document.querySelector("#view-all");
+  const deleteButton = document.querySelector("#view-delete");
   const count = document.querySelector("#view-count");
   const columns = document.querySelector("#view-columns");
   const stage = document.querySelector("#view-stage");
   const message = document.querySelector("#view-message");
+  const addForm = document.querySelector("#view-add-form");
   let cameraNames = [];
   let columnCount = 2;
 
@@ -120,16 +130,65 @@
 
   picker.addEventListener("change", () => {
     columns.hidden = true;
+    deleteButton.disabled = !picker.value;
     showCameras(picker.value ? [picker.value] : []);
   });
 
   allButton.addEventListener("click", () => {
     picker.value = "";
+    deleteButton.disabled = true;
     columns.hidden = false;
     showCameras(cameraNames);
   });
 
-  async function loadCameras() {
+  deleteButton.addEventListener("click", async () => {
+    const name = picker.value;
+    if (!name) return;
+
+    deleteButton.disabled = true;
+    message.textContent = `${name} 카메라를 삭제하고 있습니다.`;
+    try {
+      const response = await fetch("/api/cameras/" + encodeURIComponent(name), {
+        method: "DELETE"
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "카메라를 삭제하지 못했습니다.");
+      await loadCameras();
+      message.textContent = `${name} 카메라를 삭제했습니다.`;
+    } catch (error) {
+      message.textContent = error.message;
+      deleteButton.disabled = !picker.value;
+    }
+  });
+
+  addForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const submitButton = addForm.querySelector('button[type="submit"]');
+    const formData = new FormData(addForm);
+    submitButton.disabled = true;
+    message.textContent = "카메라를 등록하고 있습니다.";
+    try {
+      const response = await fetch("/api/cameras", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: formData.get("name"),
+          address: formData.get("address")
+        })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "카메라를 등록하지 못했습니다.");
+      addForm.reset();
+      await loadCameras(result.name);
+      message.textContent = `${result.name} 카메라를 등록했습니다.`;
+    } catch (error) {
+      message.textContent = error.message;
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
+
+  async function loadCameras(selectName = "") {
     try {
       const response = await fetch("/api/cameras");
       if (!response.ok) throw new Error("카메라 목록을 불러오지 못했습니다.");
@@ -139,7 +198,10 @@
       picker.disabled = cameraNames.length === 0;
       allButton.disabled = cameraNames.length === 0;
       count.textContent = `카메라 ${cameraNames.length}대`;
-      showCameras([]);
+      picker.value = selectName;
+      deleteButton.disabled = !selectName;
+      columns.hidden = true;
+      showCameras(selectName ? [selectName] : []);
     } catch (error) {
       message.textContent = error.message;
       picker.replaceChildren(new Option("카메라 목록 오류", ""));
