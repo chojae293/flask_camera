@@ -4,13 +4,213 @@
 {% block css %}<link rel="stylesheet" href="/static/css/view.css">{% endblock %}
 
 {% block content %}
-<h1>영상 추가·보기</h1>
-<section class="panel">
-  <p>준비 중입니다.</p>
-</section>
+<main class="camera-view">
+  <h1>영상 추가·보기</h1>
+  <section class="camera-view__panel" aria-label="영상 보기">
+    <form id="view-add-form" class="camera-view__registration">
+      <label for="view-camera-name">카메라 이름</label>
+      <input id="view-camera-name" name="name" required maxlength="20" pattern="[A-Za-z0-9]{1,20}" autocomplete="off" title="영문자와 숫자로 1~20자 입력해 주세요.">
+      <label for="view-camera-address">카메라 주소</label>
+      <input id="view-camera-address" name="address" required autocomplete="off" spellcheck="false" placeholder="예: 192.168.0.23 또는 192.168.0.50:8080/video">
+      <button type="submit">카메라 등록</button>
+    </form>
+    <div class="camera-view__toolbar">
+      <label class="camera-view__picker-label" for="view-camera-picker">카메라</label>
+      <select id="view-camera-picker" disabled>
+        <option value="">카메라 불러오는 중</option>
+      </select>
+      <button id="view-all" type="button" disabled>모두 보기</button>
+      <button id="view-delete" class="camera-view__delete" type="button" disabled>카메라 삭제</button>
+      <span id="view-count" class="camera-view__count" aria-live="polite">카메라 0대</span>
+    </div>
+
+    <div class="camera-view__heading">
+      <h2>영상 보기</h2>
+      <div id="view-columns" class="camera-view__columns" role="group" aria-label="한 줄에 표시할 영상 개수" hidden>
+        <button type="button" data-columns="2" aria-pressed="true">2개 보기</button>
+        <button type="button" data-columns="3" aria-pressed="false">3개 보기</button>
+        <button type="button" data-columns="4" aria-pressed="false">4개 보기</button>
+      </div>
+    </div>
+    <div id="view-stage" class="camera-view__stage" aria-label="카메라 영상"></div>
+    <p id="view-message" class="camera-view__message" role="status"></p>
+  </section>
+</main>
 {% endblock %}
 
 {% block script %}
 <script>
+(() => {
+  const picker = document.querySelector("#view-camera-picker");
+  const allButton = document.querySelector("#view-all");
+  const deleteButton = document.querySelector("#view-delete");
+  const count = document.querySelector("#view-count");
+  const columns = document.querySelector("#view-columns");
+  const stage = document.querySelector("#view-stage");
+  const message = document.querySelector("#view-message");
+  const addForm = document.querySelector("#view-add-form");
+  let cameraNames = [];
+  let columnCount = 2;
+
+  function setColumns(value, selectedButton) {
+    columnCount = value;
+    stage.style.gridTemplateColumns = `repeat(${columnCount}, minmax(0, 1fr))`;
+    columns.querySelectorAll("button").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button === selectedButton));
+    });
+  }
+
+  function showCameras(names) {
+    stage.replaceChildren();
+    stage.style.gridTemplateColumns = `repeat(${columnCount}, minmax(0, 1fr))`;
+    if (names.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "camera-view__empty";
+      empty.textContent = "표시할 카메라가 없습니다.";
+      stage.append(empty);
+      return;
+    }
+
+    names.forEach((name) => {
+      const card = document.createElement("figure");
+      card.className = "camera-view__card";
+      const image = document.createElement("img");
+      image.alt = `${name} 영상`;
+      image.src = "/video/" + encodeURIComponent(name);
+      const caption = document.createElement("figcaption");
+      caption.textContent = name;
+      const recordButton = document.createElement("button");
+      recordButton.className = "camera-view__record";
+      recordButton.type = "button";
+      recordButton.dataset.name = name;
+      recordButton.textContent = "● 녹화";
+      recordButton.addEventListener("click", async () => {
+        recordButton.disabled = true;
+        try {
+          const records = await fetch("/api/records").then((response) => response.json());
+          const isRecording = Boolean(records[name] && records[name].recording);
+          const response = await fetch("/api/cameras/" + encodeURIComponent(name) + "/record", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ on: !isRecording })
+          });
+          if (!response.ok) throw new Error("녹화 상태를 변경하지 못했습니다.");
+          await refreshRecords();
+        } catch (error) {
+          message.textContent = error.message;
+        } finally {
+          recordButton.disabled = false;
+        }
+      });
+      card.append(image, caption, recordButton);
+      stage.append(card);
+    });
+    refreshRecords();
+  }
+
+  async function refreshRecords() {
+    try {
+      const response = await fetch("/api/records");
+      if (!response.ok) return;
+      const records = await response.json();
+      stage.querySelectorAll(".camera-view__record").forEach((button) => {
+        const record = records[button.dataset.name];
+        const recording = Boolean(record && record.recording);
+        button.classList.toggle("is-recording", recording);
+        button.textContent = recording ? "■ 녹화 중 (정지)" : "● 녹화";
+      });
+    } catch (_) {
+      // 영상 표시와 녹화 상태 요청은 독립적으로 동작한다.
+    }
+  }
+
+  columns.querySelectorAll("button[data-columns]").forEach((button) => {
+    button.addEventListener("click", () => setColumns(Number(button.dataset.columns), button));
+  });
+
+  picker.addEventListener("change", () => {
+    columns.hidden = true;
+    deleteButton.disabled = !picker.value;
+    showCameras(picker.value ? [picker.value] : []);
+  });
+
+  allButton.addEventListener("click", () => {
+    picker.value = "";
+    deleteButton.disabled = true;
+    columns.hidden = false;
+    showCameras(cameraNames);
+  });
+
+  deleteButton.addEventListener("click", async () => {
+    const name = picker.value;
+    if (!name) return;
+
+    deleteButton.disabled = true;
+    message.textContent = `${name} 카메라를 삭제하고 있습니다.`;
+    try {
+      const response = await fetch("/api/cameras/" + encodeURIComponent(name), {
+        method: "DELETE"
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "카메라를 삭제하지 못했습니다.");
+      await loadCameras();
+      message.textContent = `${name} 카메라를 삭제했습니다.`;
+    } catch (error) {
+      message.textContent = error.message;
+      deleteButton.disabled = !picker.value;
+    }
+  });
+
+  addForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const submitButton = addForm.querySelector('button[type="submit"]');
+    const formData = new FormData(addForm);
+    submitButton.disabled = true;
+    message.textContent = "카메라를 등록하고 있습니다.";
+    try {
+      const response = await fetch("/api/cameras", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: formData.get("name"),
+          address: formData.get("address")
+        })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "카메라를 등록하지 못했습니다.");
+      addForm.reset();
+      await loadCameras(result.name);
+      message.textContent = `${result.name} 카메라를 등록했습니다.`;
+    } catch (error) {
+      message.textContent = error.message;
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
+
+  async function loadCameras(selectName = "") {
+    try {
+      const response = await fetch("/api/cameras");
+      if (!response.ok) throw new Error("카메라 목록을 불러오지 못했습니다.");
+      cameraNames = await response.json();
+      picker.replaceChildren(new Option("카메라 선택", ""));
+      cameraNames.forEach((name) => picker.add(new Option(name, name)));
+      picker.disabled = cameraNames.length === 0;
+      allButton.disabled = cameraNames.length === 0;
+      count.textContent = `카메라 ${cameraNames.length}대`;
+      picker.value = selectName;
+      deleteButton.disabled = !selectName;
+      columns.hidden = true;
+      showCameras(selectName ? [selectName] : []);
+    } catch (error) {
+      message.textContent = error.message;
+      picker.replaceChildren(new Option("카메라 목록 오류", ""));
+    }
+  }
+
+  loadCameras();
+  window.setInterval(refreshRecords, 2000);
+})();
 </script>
 {% endblock %}
+
