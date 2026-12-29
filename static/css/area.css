@@ -120,6 +120,11 @@
   width: min(100%, 960px);
 }
 
+/* Keep the monitoring video aligned with the full-width settings and alert rows. */
+.area-monitor-frame {
+  width: 100%;
+}
+
 #area-video-player,
 #area-monitor-video {
   display: block;
@@ -222,10 +227,6 @@
 .area-records-page .area-panel {
   width: 100%;
   overflow-x: auto;
-}
-
-.area-records-page h1 {
-  text-align: center;
 }
 
 .area-records-page table {
