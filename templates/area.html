@@ -4,13 +4,374 @@
 {% block css %}<link rel="stylesheet" href="/static/css/area.css">{% endblock %}
 
 {% block content %}
+{% if records_view %}
+<h1>사용자 설정 진입 기록</h1>
+<section class="panel">
+  <p>영상: {{ video_name }}</p>
+  <table>
+    <thead><tr><th>영상 시각</th><th>이상 내용</th><th>객체 종류</th><th>검출 개수 / 기준</th></tr></thead>
+    <tbody id="area-records"><tr><td colspan="4">기록을 불러오는 중입니다.</td></tr></tbody>
+  </table>
+  <button id="area-records-back" type="button">영상으로 돌아가기</button>
+</section>
+{% elif monitor %}
+<h1>구역 감지</h1>
+<section class="panel">
+  <p>영상: {{ video_name }}</p>
+  <button id="area-settings-toggle" type="button">사용자 설정</button>
+  <section id="area-settings" hidden>
+    <label for="area-class-select">구역 안에서 확인할 객체</label>
+    <select id="area-class-select"><option value="">객체 종류를 불러오는 중입니다.</option></select>
+    <label for="area-threshold">몇 개 이상 검출되면 알릴까요?</label>
+    <input id="area-threshold" type="number" min="1" value="{{ threshold }}">
+    <button id="area-settings-save" type="button">설정 적용</button>
+  </section>
+  <div style="position:relative; display:inline-block; max-width:100%; line-height:0;">
+    <video id="area-monitor-video" src="{{ media_url }}" controls preload="metadata" style="display:block; max-width:100%; height:auto;"></video>
+    <canvas id="area-detection-overlay" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none;"></canvas>
+  </div>
+  <p id="area-warning" hidden role="alert" style="background:#fff3cd; color:#111; padding:0.75rem 1rem; border:2px solid #b58105; font-weight:bold; line-height:1.5;">사용자 설정 보다 많은 객체가 검출되었습니다.</p>
+  <div>
+    <button id="area-back-three" type="button">3초 뒤로</button>
+    <button id="area-forward-three" type="button">3초 앞으로</button>
+  </div>
+  <h2>사용자 설정 진입 기록 <button id="area-records-open" type="button" hidden>사용자 설정 기록보기</button></h2>
+  <form action="{{ url_for('area.index') }}" method="get"><button type="submit">구역설정</button></form>
+</section>
+
+{% else %}
 <h1>구역 설정</h1>
 <section class="panel">
-  <p>준비 중입니다.</p>
+  <label for="area-video-select">영상 선택</label>
+  <select id="area-video-select">
+    <option value="">영상을 선택하세요</option>
+    {% for video in videos %}
+    <option value="{{ url_for('area.video_stream', filename=video) }}">{{ video }}</option>
+    {% endfor %}
+  </select>
+
+  {% if videos %}
+  <div id="area-video-wrap" style="position:relative; display:inline-block; max-width:100%; line-height:0;">
+    <img id="area-video-player" alt="선택한 영상" hidden style="display:block; max-width:100%; height:auto;">
+    <canvas id="area-overlay" hidden aria-label="영상을 드래그해 구역을 지정하세요" style="position:absolute; inset:0; width:100%; height:100%; cursor:crosshair; touch-action:none;"></canvas>
+  </div>
+  <p id="area-video-message" role="status">영상을 선택하면 여기에 표시됩니다.</p>
+  <button id="area-redraw" type="button" disabled>다시 그리기</button>
+  <button id="area-confirm" type="button" disabled>선택 완료</button>
+
+  <section id="area-confirmation" hidden role="dialog" aria-labelledby="area-confirmation-title">
+    <p id="area-confirmation-title">정말 이 구역으로 설정하시겠습니까?</p>
+    <form action="{{ url_for('area.confirm_area') }}" method="post">
+      <input type="hidden" name="video" id="confirmed-video">
+      <input type="hidden" name="x1" id="confirmed-x1">
+      <input type="hidden" name="y1" id="confirmed-y1">
+      <input type="hidden" name="x2" id="confirmed-x2">
+      <input type="hidden" name="y2" id="confirmed-y2">
+      <button type="submit">확정하기</button>
+      <button id="area-cancel-confirm" type="button">취소</button>
+    </form>
+  </section>
+  {% else %}
+  <p role="status">assets 폴더에서 재생 가능한 영상 파일을 찾지 못했습니다.</p>
+  {% endif %}
 </section>
+{% endif %}
 {% endblock %}
 
 {% block script %}
+{% if records_view %}
 <script>
+  const recordsBody = document.getElementById("area-records");
+  const recordsUrl = {{ records_url|tojson }};
+  const backUrl = {{ back_url|tojson }};
+  async function refreshAreaRecords() {
+    try {
+      const response = await fetch(recordsUrl);
+      if (!response.ok) throw new Error("기록을 불러오지 못했습니다.");
+      const records = await response.json();
+      recordsBody.replaceChildren();
+      if (!records.length) {
+        const row = recordsBody.insertRow();
+        const cell = row.insertCell();
+        cell.colSpan = 4;
+        cell.textContent = "아직 이상 검출 기록이 없습니다.";
+        return;
+      }
+      for (const record of records) {
+        const row = recordsBody.insertRow();
+        row.insertCell().textContent = record.video_time;
+        row.insertCell().textContent = record.message;
+        row.insertCell().textContent = record.label;
+        row.insertCell().textContent = `${record.count} / ${record.threshold}`;
+      }
+    } catch (error) {
+      recordsBody.textContent = error.message;
+    }
+  }
+  refreshAreaRecords();
+  setInterval(refreshAreaRecords, 2000);
+  document.getElementById("area-records-back").addEventListener("click", () => {
+    window.location.assign(backUrl);
+  });
 </script>
+{% elif monitor %}
+<script>
+  const recordsViewUrl = {{ records_view_url|tojson }};
+  const classesUrl = {{ classes_url|tojson }};
+  const analysisUrl = {{ analysis_url|tojson }};
+  const settingsToggle = document.getElementById("area-settings-toggle");
+  const settingsPanel = document.getElementById("area-settings");
+  const classSelect = document.getElementById("area-class-select");
+  const thresholdInput = document.getElementById("area-threshold");
+  const monitorVideo = document.getElementById("area-monitor-video");
+  const detectionOverlay = document.getElementById("area-detection-overlay");
+  const overlayContext = detectionOverlay.getContext("2d");
+  const warningMessage = document.getElementById("area-warning");
+  const recordsOpenButton = document.getElementById("area-records-open");
+  let activeLabel = {{ selected_label|tojson }};
+  let lastAnalyzedTime = -1;
+  let analysisInFlight = false;
+  let pendingAnalysis = false;
+  let analysisSequence = 0;
+
+  settingsToggle.addEventListener("click", () => { settingsPanel.hidden = !settingsPanel.hidden; });
+  fetch(classesUrl).then(response => response.json()).then(classes => {
+    classSelect.replaceChildren();
+    for (const item of classes) {
+      const option = document.createElement("option");
+      option.value = item.name;
+      option.textContent = item.name;
+      classSelect.append(option);
+    }
+    if (activeLabel) classSelect.value = activeLabel;
+    else if (classSelect.options.length) activeLabel = classSelect.value;
+    if (activeLabel) applyAreaSettings();
+  }).catch(() => { classSelect.innerHTML = '<option value="">객체 종류를 불러오지 못했습니다.</option>'; });
+  function applyAreaSettings() {
+    if (!classSelect.value) return;
+    activeLabel = classSelect.value;
+    const threshold = Math.max(1, Number.parseInt(thresholdInput.value, 10) || 1);
+    thresholdInput.value = threshold;
+    settingsPanel.hidden = true;
+    analysisSequence += 1;
+    lastAnalyzedTime = -1;
+    analyzeCurrentFrame(true);
+  }
+  document.getElementById("area-settings-save").addEventListener("click", applyAreaSettings);
+  function drawDetections(data) {
+    if (!monitorVideo.videoWidth || !monitorVideo.videoHeight) return;
+    if (detectionOverlay.width !== monitorVideo.videoWidth || detectionOverlay.height !== monitorVideo.videoHeight) {
+      detectionOverlay.width = monitorVideo.videoWidth;
+      detectionOverlay.height = monitorVideo.videoHeight;
+    }
+    overlayContext.clearRect(0, 0, detectionOverlay.width, detectionOverlay.height);
+    const region = {{ region|tojson }};
+    const left = Math.min(region[0], region[2]);
+    const top = Math.min(region[1], region[3]);
+    const right = Math.max(region[0], region[2]);
+    const bottom = Math.max(region[1], region[3]);
+    overlayContext.strokeStyle = "#00b45a";
+    overlayContext.lineWidth = Math.max(2, detectionOverlay.width / 320);
+    overlayContext.strokeRect(left, top, right - left, bottom - top);
+    for (const box of data.boxes || []) {
+      overlayContext.strokeStyle = box.label === activeLabel ? "#ff3b30" : "#28d246";
+      overlayContext.lineWidth = Math.max(2, detectionOverlay.width / 480);
+      overlayContext.strokeRect(box.x1, box.y1, box.x2 - box.x1, box.y2 - box.y1);
+      overlayContext.font = `${Math.max(14, detectionOverlay.width / 70)}px sans-serif`;
+      overlayContext.fillStyle = overlayContext.strokeStyle;
+      overlayContext.fillText(`${box.label} ${(box.confidence * 100).toFixed(0)}%`, box.x1, Math.max(18, box.y1 - 5));
+    }
+  }
+  async function analyzeCurrentFrame(force = false) {
+    if (!activeLabel || !monitorVideo.videoWidth) return;
+    if (analysisInFlight) {
+      pendingAnalysis = true;
+      return;
+    }
+    const currentTime = monitorVideo.currentTime;
+    if (!force && Math.abs(currentTime - lastAnalyzedTime) < 0.2) return;
+    lastAnalyzedTime = currentTime;
+    analysisInFlight = true;
+    const sequence = ++analysisSequence;
+    try {
+      const response = await fetch(analysisUrl, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({time: currentTime, label: activeLabel, threshold: Number(thresholdInput.value) || 1})
+      });
+      if (!response.ok) throw new Error("영상 프레임을 분석하지 못했습니다.");
+      const result = await response.json();
+      if (sequence !== analysisSequence || Math.abs(monitorVideo.currentTime - currentTime) > 0.35) return;
+      drawDetections(result);
+      warningMessage.hidden = !result.warning;
+      if (result.warning) {
+        warningMessage.textContent = `사용자 설정 보다 많은 객체가 검출되었습니다. 영상 ${result.video_time}, ${activeLabel} ${result.count}개 검출`;
+      }
+    } catch (error) {
+      console.error(error);
+    } finally {
+      analysisInFlight = false;
+      if (pendingAnalysis) {
+        pendingAnalysis = false;
+        analyzeCurrentFrame(true);
+      } else if (!monitorVideo.paused && !monitorVideo.ended &&
+                 Math.abs(monitorVideo.currentTime - lastAnalyzedTime) >= 0.2) {
+        analyzeCurrentFrame();
+      }
+    }
+  }
+  monitorVideo.addEventListener("loadedmetadata", () => analyzeCurrentFrame(true));
+  monitorVideo.addEventListener("ended", () => { recordsOpenButton.hidden = false; });
+  recordsOpenButton.addEventListener("click", () => { window.location.href = recordsViewUrl; });
+  monitorVideo.addEventListener("seeking", () => overlayContext.clearRect(0, 0, detectionOverlay.width, detectionOverlay.height));
+  monitorVideo.addEventListener("seeked", () => analyzeCurrentFrame(true));
+  monitorVideo.addEventListener("pause", () => analyzeCurrentFrame(true));
+  document.getElementById("area-back-three").addEventListener("click", () => {
+    monitorVideo.currentTime = Math.max(0, monitorVideo.currentTime - 3);
+  });
+  document.getElementById("area-forward-three").addEventListener("click", () => {
+    monitorVideo.currentTime = Math.min(monitorVideo.duration || monitorVideo.currentTime + 3, monitorVideo.currentTime + 3);
+  });
+  setInterval(() => {
+    if (!monitorVideo.paused && !monitorVideo.ended) analyzeCurrentFrame();
+  }, 250);
+</script>
+{% else %}
+<script>
+  const videoSelect = document.getElementById("area-video-select");
+  const videoPlayer = document.getElementById("area-video-player");
+  const overlay = document.getElementById("area-overlay");
+  const context = overlay ? overlay.getContext("2d") : null;
+  const videoMessage = document.getElementById("area-video-message");
+  const redrawButton = document.getElementById("area-redraw");
+  const confirmButton = document.getElementById("area-confirm");
+  const confirmation = document.getElementById("area-confirmation");
+  let areaPoints = [];
+  let isDragging = false;
+
+  function drawArea() {
+    if (!context || !videoPlayer.naturalWidth) return;
+    if (overlay.width !== videoPlayer.naturalWidth || overlay.height !== videoPlayer.naturalHeight) {
+      overlay.width = videoPlayer.naturalWidth;
+      overlay.height = videoPlayer.naturalHeight;
+    }
+    context.clearRect(0, 0, overlay.width, overlay.height);
+    if (areaPoints.length === 1) {
+      context.beginPath();
+      context.arc(areaPoints[0].x, areaPoints[0].y, 5, 0, Math.PI * 2);
+      context.fillStyle = "#ff3b30";
+      context.fill();
+    } else if (areaPoints.length === 2) {
+      const [first, second] = areaPoints;
+      const left = Math.min(first.x, second.x);
+      const top = Math.min(first.y, second.y);
+      const width = Math.abs(second.x - first.x);
+      const height = Math.abs(second.y - first.y);
+      context.fillStyle = "rgba(0, 180, 90, 0.22)";
+      context.strokeStyle = "#00b45a";
+      context.lineWidth = Math.max(2, overlay.width / 320);
+      context.fillRect(left, top, width, height);
+      context.strokeRect(left, top, width, height);
+    }
+  }
+
+  function getAreaPoint(event) {
+    const bounds = overlay.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.min(overlay.width, Math.round((event.clientX - bounds.left) * overlay.width / bounds.width))),
+      y: Math.max(0, Math.min(overlay.height, Math.round((event.clientY - bounds.top) * overlay.height / bounds.height)))
+    };
+  }
+
+  function startVideo() {
+    if (!videoSelect.value) return;
+    videoPlayer.src = videoSelect.value + "?t=" + Date.now();
+    videoPlayer.hidden = false;
+    overlay.hidden = false;
+    areaPoints = [];
+    confirmation.hidden = true;
+    redrawButton.disabled = true;
+    confirmButton.disabled = true;
+    videoMessage.textContent = "선택한 영상: " + videoSelect.options[videoSelect.selectedIndex].text;
+    drawArea();
+  }
+
+  function stopVideo() {
+    videoPlayer.removeAttribute("src");
+    videoPlayer.hidden = true;
+    overlay.hidden = true;
+    areaPoints = [];
+    confirmation.hidden = true;
+    redrawButton.disabled = true;
+    confirmButton.disabled = true;
+    videoMessage.textContent = "영상을 선택하면 여기에 표시됩니다.";
+  }
+
+  if (videoSelect && videoPlayer && overlay && redrawButton && confirmButton && confirmation) {
+    videoPlayer.addEventListener("load", drawArea);
+    videoPlayer.addEventListener("error", () => {
+      videoMessage.textContent = "영상을 불러오지 못했습니다.";
+    });
+    videoSelect.addEventListener("change", () => videoSelect.value ? startVideo() : stopVideo());
+
+    overlay.addEventListener("pointerdown", (event) => {
+      if (!videoPlayer.naturalWidth) return;
+      event.preventDefault();
+      isDragging = true;
+      areaPoints = [getAreaPoint(event)];
+      confirmation.hidden = true;
+      redrawButton.disabled = false;
+      confirmButton.disabled = true;
+      overlay.setPointerCapture(event.pointerId);
+      drawArea();
+    });
+    overlay.addEventListener("pointermove", (event) => {
+      if (!isDragging) return;
+      areaPoints[1] = getAreaPoint(event);
+      drawArea();
+      const [first, second] = areaPoints;
+      videoMessage.textContent = "드래그 중: x1=" + first.x + ", y1=" + first.y + " / x2=" + second.x + ", y2=" + second.y;
+    });
+    overlay.addEventListener("pointerup", (event) => {
+      if (!isDragging) return;
+      areaPoints[1] = getAreaPoint(event);
+      isDragging = false;
+      drawArea();
+      const [first, second] = areaPoints;
+      const hasArea = first.x !== second.x && first.y !== second.y;
+      confirmButton.disabled = !hasArea;
+      videoMessage.textContent = hasArea
+        ? "구역: x1=" + first.x + ", y1=" + first.y + " / x2=" + second.x + ", y2=" + second.y
+        : "구역 크기가 0입니다. 다시 그리기를 눌러 드래그해 주세요.";
+    });
+    overlay.addEventListener("pointercancel", () => {
+      isDragging = false;
+      if (areaPoints.length < 2) areaPoints = [];
+      drawArea();
+    });
+
+    redrawButton.addEventListener("click", () => {
+      areaPoints = [];
+      isDragging = false;
+      confirmation.hidden = true;
+      confirmButton.disabled = true;
+      drawArea();
+      videoMessage.textContent = "구역을 다시 설정하세요. 원하는 영역을 드래그하세요.";
+    });
+    confirmButton.addEventListener("click", () => {
+      if (areaPoints.length !== 2 || confirmButton.disabled) return;
+      document.getElementById("confirmed-video").value = videoSelect.options[videoSelect.selectedIndex].text;
+      document.getElementById("confirmed-x1").value = areaPoints[0].x;
+      document.getElementById("confirmed-y1").value = areaPoints[0].y;
+      document.getElementById("confirmed-x2").value = areaPoints[1].x;
+      document.getElementById("confirmed-y2").value = areaPoints[1].y;
+      confirmation.hidden = false;
+      videoMessage.textContent = "구역을 확인한 뒤 확정하기를 눌러 주세요.";
+    });
+    document.getElementById("area-cancel-confirm").addEventListener("click", () => {
+      confirmation.hidden = true;
+    });
+  }
+</script>
+{% endif %}
 {% endblock %}
