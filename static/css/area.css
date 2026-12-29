@@ -1,1 +1,230 @@
-/* 구역 설정 페이지에서만 쓰는 디자인 */
+/* 구역 설정, 감지, 기록 페이지 */
+.area-page {
+  --area-accent: #176b5b;
+  --area-accent-strong: #105447;
+  --area-soft: #eef7f4;
+  --area-border: #c9d8df;
+  --area-warning-bg: #fff4d3;
+  --area-warning-border: #b57900;
+}
+
+.area-page [hidden] {
+  display: none !important;
+}
+
+.area-page h1 {
+  margin-bottom: 22px;
+  letter-spacing: -0.035em;
+}
+
+.area-page h2 {
+  margin: 0;
+  color: var(--text);
+}
+
+.area-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: clamp(16px, 2.4vw, 24px);
+}
+
+.area-page button,
+.area-page input,
+.area-page select {
+  max-width: 100%;
+}
+
+.area-page button:hover:not(:disabled) {
+  border-color: var(--area-accent);
+  background-color: var(--area-soft);
+}
+
+.area-page a {
+  color: var(--area-accent-strong);
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
+
+/* 영상 선택 및 구역 그리기 */
+.area-selection-page .area-panel {
+  gap: 10px;
+}
+
+#area-video-select {
+  min-width: min(220px, 100%);
+}
+
+.area-video-frame {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  background: #101820;
+  line-height: 0;
+}
+
+.area-selection-frame {
+  align-self: center;
+  width: min(100%, 960px);
+}
+
+#area-video-player,
+#area-monitor-video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+}
+
+#area-overlay,
+#area-detection-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#area-overlay {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+#area-detection-overlay {
+  pointer-events: none;
+}
+
+#area-video-message {
+  min-height: 1.5em;
+  color: var(--muted);
+}
+
+.area-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.area-actions form {
+  margin: 0;
+}
+
+.area-confirmation {
+  width: min(100%, 520px);
+  padding: 16px;
+  border: 1px solid var(--area-border);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgb(23 40 59 / 12%);
+}
+
+.area-confirmation p {
+  margin-bottom: 12px;
+  font-weight: 700;
+}
+
+.area-confirmation form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 감지 및 설정 */
+.area-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.area-settings label {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+#area-class-select {
+  min-width: 150px;
+}
+
+#area-threshold {
+  width: 170px;
+}
+
+.area-warning {
+  width: 100%;
+  padding: 12px 16px;
+  border: 2px solid var(--area-warning-border);
+  background: var(--area-warning-bg);
+  color: #352600;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.area-monitor-frame {
+  width: min(100%, 960px);
+}
+
+/* 기록 표 */
+.area-records-page .area-panel {
+  overflow-x: auto;
+}
+
+#area-records {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+#area-records th,
+#area-records td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+#area-records th {
+  background: var(--area-soft);
+  color: var(--text);
+  font-weight: 700;
+}
+
+#area-records tbody tr:hover {
+  background: #f7fafb;
+}
+
+#area-records-back {
+  margin-top: 4px;
+}
+
+@media (max-width: 640px) {
+  .area-page h1 {
+    margin-bottom: 16px;
+  }
+
+  .area-panel {
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .area-settings {
+    align-items: stretch;
+  }
+
+  .area-settings label {
+    width: 100%;
+  }
+
+  #area-class-select,
+  #area-threshold {
+    width: 100%;
+  }
+
+  #area-records th,
+  #area-records td {
+    padding: 9px 10px;
+  }
+}

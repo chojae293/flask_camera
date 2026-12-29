@@ -177,7 +177,12 @@ def index() -> str:
         for path in ASSET_DIR.iterdir()
         if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS
     ) if ASSET_DIR.is_dir() else []
-    return render_template("area.html", videos=videos, monitor=False)
+    return render_template(
+        "area.html",
+        videos=videos,
+        monitor=False,
+        drag_instruction="원하시는 구역을 드래그해주세요.",
+    )
 
 
 @bp.route("/area/videos/<path:filename>/stream")
@@ -241,6 +246,7 @@ def records_view(filename: str):
         "area.html", videos=[], monitor=False, records_view=True,
         video_name=filename,
         records_url=url_for("area.list_records", video=filename, session=session_id),
+        frame_url=url_for("area.frame_at_time", filename=filename),
         back_url=back_url,
     )
 
@@ -395,6 +401,40 @@ def list_records():
                         if (not video or row.get("video") == video)
                         and (not session_id or row.get("session") == session_id)]
     return jsonify(rows[-30:][::-1])
+
+
+@bp.route("/area/frame/<path:filename>")
+def frame_at_time(filename: str):
+    path = _video_path(filename)
+    timestamp = request.args.get("time", "")
+    try:
+        hours, minutes, seconds = (int(part) for part in timestamp.split(":"))
+        if hours < 0 or not 0 <= minutes < 60 or not 0 <= seconds < 60:
+            raise ValueError
+    except (TypeError, ValueError):
+        abort(400, description="영상 시각 형식이 올바르지 않습니다.")
+
+    capture = cv2.VideoCapture(str(path))
+    if not capture.isOpened():
+        capture.release()
+        abort(404)
+    try:
+        video_seconds = hours * 3600 + minutes * 60 + seconds
+        fps = capture.get(cv2.CAP_PROP_FPS)
+        frame_count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
+        if fps and fps > 0 and frame_count > 0:
+            video_seconds = min(video_seconds, max(0, (frame_count - 1) / fps))
+        capture.set(cv2.CAP_PROP_POS_MSEC, video_seconds * 1000)
+        ok, frame = capture.read()
+    finally:
+        capture.release()
+
+    if not ok:
+        abort(404)
+    encoded, buffer = cv2.imencode(".jpg", frame)
+    if not encoded:
+        abort(500)
+    return Response(buffer.tobytes(), mimetype="image/jpeg")
 
 
 @bp.route("/area/snapshots/<path:filename>")

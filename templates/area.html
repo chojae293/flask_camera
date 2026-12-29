@@ -5,44 +5,44 @@
 
 {% block content %}
 {% if records_view %}
+<div class="area-page area-records-page">
 <h1>사용자 설정 진입 기록</h1>
-<section class="panel">
-  <p>영상: {{ video_name }}</p>
+<section class="panel area-panel">
   <table>
-    <thead><tr><th>영상 시각</th><th>이상 내용</th><th>객체 종류</th><th>검출 개수 / 기준</th></tr></thead>
-    <tbody id="area-records"><tr><td colspan="4">기록을 불러오는 중입니다.</td></tr></tbody>
+    <thead><tr><th>영상 시각</th><th>검출 개수 / 기준</th><th>사진 보기</th></tr></thead>
+    <tbody id="area-records"><tr><td colspan="3">기록을 불러오는 중입니다.</td></tr></tbody>
   </table>
   <button id="area-records-back" type="button">영상으로 돌아가기</button>
 </section>
+</div>
 {% elif monitor %}
+<div class="area-page area-monitor-page">
 <h1>구역 감지</h1>
-<section class="panel">
-  <p>영상: {{ video_name }}</p>
-  <button id="area-settings-toggle" type="button">사용자 설정</button>
-  <section id="area-settings" hidden>
+<section class="panel area-panel">
+  <h2>사용자 설정 진입 기록</h2>
+  <section id="area-settings" class="area-settings">
     <label for="area-class-select">구역 안에서 확인할 객체</label>
     <select id="area-class-select"><option value="">객체 종류를 불러오는 중입니다.</option></select>
     <label for="area-threshold">몇 개 이상 검출되면 알릴까요?</label>
     <input id="area-threshold" type="number" min="1" value="{{ threshold }}">
     <button id="area-settings-save" type="button">설정 적용</button>
   </section>
-  <div style="position:relative; display:inline-block; max-width:100%; line-height:0;">
-    <video id="area-monitor-video" src="{{ media_url }}" controls preload="metadata" style="display:block; max-width:100%; height:auto;"></video>
-    <canvas id="area-detection-overlay" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none;"></canvas>
+  <p id="area-warning" class="area-warning" hidden role="alert">사용자 설정 보다 많은 객체가 검출되었습니다.</p>
+  <div class="area-video-frame area-monitor-frame">
+    <video id="area-monitor-video" src="{{ media_url }}" controls preload="metadata"></video>
+    <canvas id="area-detection-overlay" aria-hidden="true"></canvas>
   </div>
-  <p id="area-warning" hidden role="alert" style="background:#fff3cd; color:#111; padding:0.75rem 1rem; border:2px solid #b58105; font-weight:bold; line-height:1.5;">사용자 설정 보다 많은 객체가 검출되었습니다.</p>
-  <div>
-    <button id="area-back-three" type="button">3초 뒤로</button>
-    <button id="area-forward-three" type="button">3초 앞으로</button>
+  <div class="area-actions">
+    <button id="area-records-open" type="button" hidden>사용자 설정 기록보기</button>
+    <form action="{{ url_for('area.index') }}" method="get"><button type="submit">구역 설정 돌아가기</button></form>
   </div>
-  <h2>사용자 설정 진입 기록 <button id="area-records-open" type="button" hidden>사용자 설정 기록보기</button></h2>
-  <form action="{{ url_for('area.index') }}" method="get"><button type="submit">구역설정</button></form>
 </section>
+</div>
 
 {% else %}
+<div class="area-page area-selection-page">
 <h1>구역 설정</h1>
-<section class="panel">
-  <label for="area-video-select">영상 선택</label>
+<section class="panel area-panel">
   <select id="area-video-select">
     <option value="">영상을 선택하세요</option>
     {% for video in videos %}
@@ -51,15 +51,17 @@
   </select>
 
   {% if videos %}
-  <div id="area-video-wrap" style="position:relative; display:inline-block; max-width:100%; line-height:0;">
-    <img id="area-video-player" alt="선택한 영상" hidden style="display:block; max-width:100%; height:auto;">
-    <canvas id="area-overlay" hidden aria-label="영상을 드래그해 구역을 지정하세요" style="position:absolute; inset:0; width:100%; height:100%; cursor:crosshair; touch-action:none;"></canvas>
+  <div id="area-video-wrap" class="area-video-frame area-selection-frame">
+    <img id="area-video-player" alt="영상 미리보기" hidden>
+    <canvas id="area-overlay" hidden aria-label="영상을 드래그해 구역을 지정하세요"></canvas>
   </div>
-  <p id="area-video-message" role="status">영상을 선택하면 여기에 표시됩니다.</p>
-  <button id="area-redraw" type="button" disabled>다시 그리기</button>
-  <button id="area-confirm" type="button" disabled>선택 완료</button>
+  <p id="area-video-message" role="status"></p>
+  <div class="area-actions">
+    <button id="area-redraw" type="button" disabled>다시 그리기</button>
+    <button id="area-confirm" type="button" disabled>선택 완료</button>
+  </div>
 
-  <section id="area-confirmation" hidden role="dialog" aria-labelledby="area-confirmation-title">
+  <section id="area-confirmation" class="area-confirmation" hidden role="dialog" aria-labelledby="area-confirmation-title">
     <p id="area-confirmation-title">정말 이 구역으로 설정하시겠습니까?</p>
     <form action="{{ url_for('area.confirm_area') }}" method="post">
       <input type="hidden" name="video" id="confirmed-video">
@@ -75,6 +77,7 @@
   <p role="status">assets 폴더에서 재생 가능한 영상 파일을 찾지 못했습니다.</p>
   {% endif %}
 </section>
+</div>
 {% endif %}
 {% endblock %}
 
@@ -83,6 +86,7 @@
 <script>
   const recordsBody = document.getElementById("area-records");
   const recordsUrl = {{ records_url|tojson }};
+  const frameUrl = {{ frame_url|tojson }};
   const backUrl = {{ back_url|tojson }};
   async function refreshAreaRecords() {
     try {
@@ -93,16 +97,23 @@
       if (!records.length) {
         const row = recordsBody.insertRow();
         const cell = row.insertCell();
-        cell.colSpan = 4;
+        cell.colSpan = 3;
         cell.textContent = "아직 이상 검출 기록이 없습니다.";
         return;
       }
       for (const record of records) {
         const row = recordsBody.insertRow();
         row.insertCell().textContent = record.video_time;
-        row.insertCell().textContent = record.message;
-        row.insertCell().textContent = record.label;
         row.insertCell().textContent = `${record.count} / ${record.threshold}`;
+        const photoCell = row.insertCell();
+        const photoLink = document.createElement("a");
+        const photoUrl = new URL(frameUrl, window.location.origin);
+        photoUrl.searchParams.set("time", record.video_time);
+        photoLink.href = photoUrl.toString();
+        photoLink.target = "_blank";
+        photoLink.rel = "noopener";
+        photoLink.textContent = "사진 보기";
+        photoCell.append(photoLink);
       }
     } catch (error) {
       recordsBody.textContent = error.message;
@@ -119,8 +130,6 @@
   const recordsViewUrl = {{ records_view_url|tojson }};
   const classesUrl = {{ classes_url|tojson }};
   const analysisUrl = {{ analysis_url|tojson }};
-  const settingsToggle = document.getElementById("area-settings-toggle");
-  const settingsPanel = document.getElementById("area-settings");
   const classSelect = document.getElementById("area-class-select");
   const thresholdInput = document.getElementById("area-threshold");
   const monitorVideo = document.getElementById("area-monitor-video");
@@ -134,7 +143,6 @@
   let pendingAnalysis = false;
   let analysisSequence = 0;
 
-  settingsToggle.addEventListener("click", () => { settingsPanel.hidden = !settingsPanel.hidden; });
   fetch(classesUrl).then(response => response.json()).then(classes => {
     classSelect.replaceChildren();
     for (const item of classes) {
@@ -152,7 +160,6 @@
     activeLabel = classSelect.value;
     const threshold = Math.max(1, Number.parseInt(thresholdInput.value, 10) || 1);
     thresholdInput.value = threshold;
-    settingsPanel.hidden = true;
     analysisSequence += 1;
     lastAnalyzedTime = -1;
     analyzeCurrentFrame(true);
@@ -226,12 +233,6 @@
   monitorVideo.addEventListener("seeking", () => overlayContext.clearRect(0, 0, detectionOverlay.width, detectionOverlay.height));
   monitorVideo.addEventListener("seeked", () => analyzeCurrentFrame(true));
   monitorVideo.addEventListener("pause", () => analyzeCurrentFrame(true));
-  document.getElementById("area-back-three").addEventListener("click", () => {
-    monitorVideo.currentTime = Math.max(0, monitorVideo.currentTime - 3);
-  });
-  document.getElementById("area-forward-three").addEventListener("click", () => {
-    monitorVideo.currentTime = Math.min(monitorVideo.duration || monitorVideo.currentTime + 3, monitorVideo.currentTime + 3);
-  });
   setInterval(() => {
     if (!monitorVideo.paused && !monitorVideo.ended) analyzeCurrentFrame();
   }, 250);
@@ -246,6 +247,7 @@
   const redrawButton = document.getElementById("area-redraw");
   const confirmButton = document.getElementById("area-confirm");
   const confirmation = document.getElementById("area-confirmation");
+  const dragInstruction = {{ drag_instruction|tojson }};
   let areaPoints = [];
   let isDragging = false;
 
@@ -292,7 +294,7 @@
     confirmation.hidden = true;
     redrawButton.disabled = true;
     confirmButton.disabled = true;
-    videoMessage.textContent = "선택한 영상: " + videoSelect.options[videoSelect.selectedIndex].text;
+    videoMessage.textContent = dragInstruction;
     drawArea();
   }
 
@@ -304,7 +306,7 @@
     confirmation.hidden = true;
     redrawButton.disabled = true;
     confirmButton.disabled = true;
-    videoMessage.textContent = "영상을 선택하면 여기에 표시됩니다.";
+    videoMessage.textContent = "";
   }
 
   if (videoSelect && videoPlayer && overlay && redrawButton && confirmButton && confirmation) {
@@ -329,8 +331,7 @@
       if (!isDragging) return;
       areaPoints[1] = getAreaPoint(event);
       drawArea();
-      const [first, second] = areaPoints;
-      videoMessage.textContent = "드래그 중: x1=" + first.x + ", y1=" + first.y + " / x2=" + second.x + ", y2=" + second.y;
+      videoMessage.textContent = dragInstruction;
     });
     overlay.addEventListener("pointerup", (event) => {
       if (!isDragging) return;
@@ -341,7 +342,7 @@
       const hasArea = first.x !== second.x && first.y !== second.y;
       confirmButton.disabled = !hasArea;
       videoMessage.textContent = hasArea
-        ? "구역: x1=" + first.x + ", y1=" + first.y + " / x2=" + second.x + ", y2=" + second.y
+        ? "구역을 선택했습니다. 선택 완료를 눌러주세요."
         : "구역 크기가 0입니다. 다시 그리기를 눌러 드래그해 주세요.";
     });
     overlay.addEventListener("pointercancel", () => {
@@ -356,7 +357,7 @@
       confirmation.hidden = true;
       confirmButton.disabled = true;
       drawArea();
-      videoMessage.textContent = "구역을 다시 설정하세요. 원하는 영역을 드래그하세요.";
+      videoMessage.textContent = dragInstruction;
     });
     confirmButton.addEventListener("click", () => {
       if (areaPoints.length !== 2 || confirmButton.disabled) return;
