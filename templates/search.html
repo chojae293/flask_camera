@@ -1,16 +1,131 @@
 {% extends "common/layout.html" %}
 
 {% block title %}탐지 검색{% endblock %}
-{% block css %}<link rel="stylesheet" href="/static/css/search.css">{% endblock %}
+{% block css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/search.css') }}">{% endblock %}
 
 {% block content %}
 <h1>탐지 검색</h1>
 <section class="panel">
-  <p>준비 중입니다.</p>
+  <form id="search-form" action="{{ url_for('search.search_photos') }}" method="get">
+    <div class="search-controls">
+      <div class="search-field">
+        <label for="object-id">객체 ID</label>
+        <input id="object-id" name="object_id" type="text" inputmode="numeric" autocomplete="off" required>
+      </div>
+      <div class="search-field">
+        <label for="search-camera">카메라</label>
+        <select id="search-camera" name="camera">
+          <option value="" selected>전체 카메라</option>
+          {% for camera_name in camera_names %}
+          <option value="{{ camera_name }}">{{ camera_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="primary" type="submit">검색</button>
+      <button type="reset">초기화</button>
+    </div>
+  </form>
 </section>
+<p id="search-status" class="search-status" role="status"></p>
+<div id="search-results" class="search-results"></div>
+
+<template id="search-result-template">
+  <article class="panel search-result">
+    <img class="search-photo" alt="탐지 사진" loading="lazy" hidden>
+    <p class="search-photo-missing" hidden>탐지 사진을 불러올 수 없습니다.</p>
+    <dl>
+      <dt>객체 ID</dt>
+      <dd data-field="object_id"></dd>
+      <dt>차량 종류</dt>
+      <dd data-field="vehicle_type"></dd>
+      <dt>탐지 시각</dt>
+      <dd data-field="detected_at"></dd>
+      <dt>카메라명</dt>
+      <dd data-field="camera"></dd>
+    </dl>
+  </article>
+</template>
 {% endblock %}
 
 {% block script %}
 <script>
+  const form = document.querySelector("#search-form");
+  const objectIdInput = document.querySelector("#object-id");
+  const cameraSelect = document.querySelector("#search-camera");
+  const statusMessage = document.querySelector("#search-status");
+  const results = document.querySelector("#search-results");
+  const resultTemplate = document.querySelector("#search-result-template");
+  let currentRequest = null;
+
+  function showResult(record) {
+    const card = resultTemplate.content.cloneNode(true);
+    // CSV에서 받은 값은 HTML 코드가 아닌 화면에 표시할 글자로 넣는다.
+    for (const field of card.querySelectorAll("[data-field]")) {
+      field.textContent = record[field.dataset.field];
+    }
+
+    const photo = card.querySelector(".search-photo");
+    const missingPhoto = card.querySelector(".search-photo-missing");
+    if (record.photo_url) {
+      photo.addEventListener("error", () => {
+        photo.hidden = true;
+        missingPhoto.hidden = false;
+      });
+      photo.src = record.photo_url;
+      photo.hidden = false;
+    } else {
+      missingPhoto.hidden = false;
+    }
+    results.append(card);
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();  // 페이지 이동 없이 검색 결과만 갱신한다.
+    currentRequest?.abort();
+    results.replaceChildren();
+
+    const objectId = objectIdInput.value.trim();
+    if (!/^[0-9]+$/.test(objectId)) {
+      statusMessage.textContent = "객체 ID는 숫자로 입력해 주세요.";
+      objectIdInput.focus();
+      return;
+    }
+
+    const controller = new AbortController();
+    currentRequest = controller;
+    // 전체 카메라일 때는 빈 값을 보내고, 카메라를 고르면 이름을 함께 보낸다.
+    const query = new URLSearchParams({ object_id: objectId, camera: cameraSelect.value });
+    statusMessage.textContent = "검색 중입니다.";
+
+    try {
+      const response = await fetch(form.action + "?" + query, { signal: controller.signal });
+      if (!response.ok) {
+        throw new Error("검색 요청 실패");
+      }
+      const records = await response.json();
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      for (const record of records) {
+        showResult(record);
+      }
+      statusMessage.textContent = records.length
+        ? `탐지 기록 ${records.length}건`
+        : "검색 조건에 맞는 탐지 기록이 없습니다.";
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        statusMessage.textContent = "검색 중 오류가 발생했습니다. 다시 시도해 주세요.";
+      }
+    }
+  });
+
+  form.addEventListener("reset", () => {
+    // 초기화한 뒤 이전 응답이 도착해도 결과가 다시 나타나지 않게 한다.
+    currentRequest?.abort();
+    results.replaceChildren();
+    statusMessage.textContent = "";
+    objectIdInput.focus();
+  });
 </script>
 {% endblock %}
