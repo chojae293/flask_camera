@@ -1,1 +1,69 @@
 /* 탐지 검색 페이지에서만 쓰는 디자인 */
+#search-form label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 650;
+}
+
+.search-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.search-field {
+  min-width: 0;
+}
+
+#object-id {
+  width: 220px;
+  max-width: 100%;
+}
+
+#search-camera {
+  min-width: min(160px, 100%);
+  max-width: 100%;
+}
+
+.search-status:not(:empty) {
+  margin: 16px 0;
+  color: var(--muted);
+}
+
+.search-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+
+.search-photo {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.search-photo-missing {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--muted);
+}
+
+.search-result dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 12px 0 0;
+}
+
+.search-result dt {
+  color: var(--muted);
+}
+
+.search-result dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
