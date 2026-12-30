@@ -44,6 +44,12 @@
   const picker = document.querySelector("#view-camera-picker");
   const allButton = document.querySelector("#view-all");
   const deleteButton = document.querySelector("#view-delete");
+  const detectionButton = document.createElement("button");
+  detectionButton.id = "view-detection";
+  detectionButton.type = "button";
+  detectionButton.setAttribute("aria-pressed", "false");
+  detectionButton.textContent = "탐지모드";
+  allButton.after(detectionButton);
   const count = document.querySelector("#view-count");
   const columns = document.querySelector("#view-columns");
   const stage = document.querySelector("#view-stage");
@@ -51,6 +57,36 @@
   const addForm = document.querySelector("#view-add-form");
   let cameraNames = [];
   let columnCount = 2;
+  let detectionEnabled = false;
+
+  function showDetectionState() {
+    detectionButton.setAttribute("aria-pressed", String(detectionEnabled));
+    detectionButton.classList.toggle("is-detecting", detectionEnabled);
+    detectionButton.textContent = detectionEnabled ? "탐지모드 켜짐" : "탐지모드";
+  }
+
+  detectionButton.addEventListener("click", async () => {
+    detectionButton.disabled = true;
+    try {
+      const response = await fetch("/api/detection", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ on: !detectionEnabled })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Detection mode could not be changed.");
+      detectionEnabled = result.enabled;
+      showDetectionState();
+      stage.querySelectorAll(".camera-view__card img").forEach((image) => {
+        const source = image.src.split("?")[0];
+        image.src = source + "?detection=" + (detectionEnabled ? "1" : "0") + "&t=" + Date.now();
+      });
+    } catch (error) {
+      message.textContent = error.message;
+    } finally {
+      detectionButton.disabled = false;
+    }
+  });
 
   function setColumns(value, selectedButton) {
     columnCount = value;
@@ -209,6 +245,13 @@
   }
 
   loadCameras();
+  fetch("/api/detection")
+    .then((response) => response.json())
+    .then((result) => {
+      detectionEnabled = Boolean(result.enabled);
+      showDetectionState();
+    })
+    .catch(() => showDetectionState());
   window.setInterval(refreshRecords, 2000);
 })();
 </script>
