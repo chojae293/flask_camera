@@ -1,1 +1,312 @@
-/* 구역 설정 페이지에서만 쓰는 디자인 */
+.area-page {
+  --area-accent: #176b5b;
+  --area-accent-dark: #105447;
+  --area-tint: #eef7f4;
+  --area-border: #c9d8df;
+  --area-warning-bg: #fff4d3;
+  --area-warning-border: #b57900;
+}
+
+.area-page [hidden] {
+  display: none !important;
+}
+
+.area-page h1 {
+  margin-bottom: 22px;
+  letter-spacing: -0.035em;
+}
+
+.area-page h2 {
+  margin: 0;
+  color: var(--text);
+}
+
+.area-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: clamp(16px, 2.4vw, 24px);
+}
+
+.area-page button,
+.area-page input,
+.area-page select {
+  max-width: 100%;
+}
+
+.area-page button:hover:not(:disabled) {
+  border-color: var(--area-accent);
+  background-color: var(--area-tint);
+}
+
+#area-redraw,
+#area-cancel-confirm {
+  border-color: #cbd2d9;
+  background: #e9edf1;
+  color: #3f4a56;
+}
+
+#area-redraw:hover:not(:disabled),
+#area-cancel-confirm:hover:not(:disabled) {
+  border-color: #aeb8c2;
+  background: #dce2e8;
+}
+
+#area-confirm,
+#area-settings-save,
+#area-records-open,
+.area-confirmation button[type="submit"] {
+  border-color: var(--area-accent);
+  background: var(--area-accent);
+  color: #fff;
+}
+
+#area-confirm:hover:not(:disabled),
+#area-settings-save:hover:not(:disabled),
+#area-records-open:hover:not(:disabled),
+.area-confirmation button[type="submit"]:hover {
+  border-color: var(--area-accent-dark);
+  background: var(--area-accent-dark);
+}
+
+.area-monitor-page .area-actions form button {
+  border-color: #cbd2d9;
+  background: #e9edf1;
+  color: #3f4a56;
+}
+
+.area-monitor-page .area-actions form button:hover:not(:disabled) {
+  border-color: #aeb8c2;
+  background: #dce2e8;
+}
+
+.area-page button:focus-visible,
+.area-page input:focus-visible,
+.area-page select:focus-visible,
+.area-page a:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--area-accent) 55%, white);
+  outline-offset: 2px;
+}
+
+.area-page a {
+  color: var(--area-accent-dark);
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
+
+/* Video selection and region drawing */
+.area-selection-page .area-panel {
+  gap: 12px;
+}
+
+#area-video-select {
+  width: min(100%, 360px);
+}
+
+.area-video-frame {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  background: #101820;
+  line-height: 0;
+}
+
+.area-selection-frame,
+.area-monitor-frame {
+  align-self: center;
+  width: min(100%, 960px);
+}
+
+/* Keep the monitoring video aligned with the full-width settings and alert rows. */
+.area-monitor-frame {
+  width: 100%;
+}
+
+#area-video-player,
+#area-monitor-video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+}
+
+#area-overlay,
+#area-detection-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#area-overlay {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+#area-detection-overlay {
+  pointer-events: none;
+}
+
+#area-video-message {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--muted);
+}
+
+.area-actions,
+.area-confirmation form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.area-actions form {
+  margin: 0;
+}
+
+.area-confirmation {
+  position: fixed;
+  z-index: 1000;
+  top: 50%;
+  left: 50%;
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 16px;
+  border: 1px solid var(--area-border);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 16px 48px rgb(23 40 59 / 24%);
+  transform: translate(-50%, -50%);
+}
+
+.area-confirmation p {
+  margin: 0 0 12px;
+  font-weight: 700;
+}
+
+/* Monitor settings and alerts */
+.area-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+}
+
+.area-settings label {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+#area-class-select {
+  min-width: 150px;
+}
+
+#area-threshold {
+  width: 120px;
+}
+
+.area-warning {
+  width: 100%;
+  margin: 0;
+  padding: 12px 16px;
+  border: 2px solid var(--area-warning-border);
+  border-radius: 8px;
+  background: var(--area-warning-bg);
+  color: #352600;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* Alert records */
+.area-records-page .area-panel {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.area-records-page table {
+  width: calc(100% + 16px);
+  margin: -8px;
+  border-collapse: separate;
+  border-spacing: 8px;
+  text-align: center;
+}
+
+.area-records-page th,
+.area-records-page td {
+  min-height: 56px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.area-records-page th {
+  background: #dedede;
+  color: #151515;
+  font-weight: 700;
+}
+
+.area-records-page th:first-child {
+  background: #4a4a4a;
+  color: #fff;
+}
+
+.area-records-page td {
+  border-bottom: 1px solid #a8a8a8;
+}
+
+.area-records-page td:first-child {
+  width: 18%;
+  border: 0;
+  background: #ededed;
+  color: #202020;
+  font-weight: 700;
+}
+
+.area-records-page td:last-child a {
+  color: var(--area-accent-dark);
+}
+
+#area-records-back {
+  margin-top: 4px;
+  border-color: #cbd2d9;
+  background: #e9edf1;
+  color: #3f4a56;
+}
+
+#area-records-back:hover:not(:disabled) {
+  border-color: #aeb8c2;
+  background: #dce2e8;
+}
+
+@media (max-width: 640px) {
+  .area-page h1 {
+    margin-bottom: 16px;
+  }
+
+  .area-panel {
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .area-settings {
+    align-items: stretch;
+  }
+
+  .area-settings label,
+  #area-class-select,
+  #area-threshold {
+    width: 100%;
+  }
+
+  .area-records-page th,
+  .area-records-page td {
+    padding: 11px 10px;
+  }
+}
