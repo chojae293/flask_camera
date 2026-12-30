@@ -10,15 +10,6 @@ app = Flask(__name__)
 app.register_blueprint(home.bp)
 app.register_blueprint(view.bp)
 app.register_blueprint(search.bp)
-
-
-
-
-
-
-
-
-
 app.register_blueprint(total.bp)
 app.register_blueprint(area.bp)
 
