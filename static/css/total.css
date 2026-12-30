@@ -1,1 +1,5 @@
 /* 탐지 합계 페이지에서만 쓰는 디자인 */
+.total-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.total-box { margin-top: 16px; overflow-x: auto; }
+.total-box table { width: 100%; margin-top: 10px; border-collapse: collapse; }
+.total-box th, .total-box td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
