@@ -5,12 +5,101 @@
 
 {% block content %}
 <h1>탐지 합계</h1>
-<section class="panel">
-  <p>준비 중입니다.</p>
+<section class="panel total-controls">
+  <button id="total-start" class="primary" type="button">합계 내기</button>
+  <select id="total-camera" aria-label="카메라 고르기">
+    <option value="">전체 카메라</option>
+    {% for camera_name in camera_names %}
+    <option value="{{ camera_name }}">{{ camera_name }}</option>
+    {% endfor %}
+  </select>
+  <span id="total-status" role="status"></span>
+</section>
+
+<section class="panel total-box">
+  <h2>종류별 합계</h2>
+  <table>
+    <thead><tr><th>종류</th><th>객체 수</th><th>프레임 수</th></tr></thead>
+    <tbody id="total-types"></tbody>
+  </table>
+</section>
+
+<section class="panel total-box">
+  <h2>객체 ID별 프레임 수</h2>
+  <table>
+    <thead><tr><th>카메라</th><th>객체 ID</th><th>종류</th><th>프레임 수</th><th>초</th></tr></thead>
+    <tbody id="total-rows"></tbody>
+  </table>
 </section>
 {% endblock %}
 
 {% block script %}
 <script>
+  const startButton = document.querySelector("#total-start");
+  const cameraSelect = document.querySelector("#total-camera");
+  const statusText = document.querySelector("#total-status");
+  const typeBody = document.querySelector("#total-types");
+  const rowBody = document.querySelector("#total-rows");
+  const cameraNames = {{ camera_names | tojson }};
+  let rows = [];
+
+  // 표에 한 줄을 넣는다
+  function addLine(body, values) {
+    const line = document.createElement("tr");
+    for (const value of values) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      line.append(cell);
+    }
+    body.append(line);
+  }
+
+  // 고른 카메라의 결과만 화면에 그린다
+  function show() {
+    typeBody.replaceChildren();
+    rowBody.replaceChildren();
+    const types = {};  // 종류 -> {객체 수, 프레임 수}
+    for (const row of rows) {
+      if (cameraSelect.value && row["카메라"] !== cameraSelect.value) continue;
+      addLine(rowBody, [row["카메라"], row["객체 ID"], row["종류"], row["프레임 수"], row["초"]]);
+      const label = row["종류"];
+      if (!types[label]) types[label] = { objects: 0, frames: 0 };
+      types[label].objects += 1;
+      types[label].frames += Number(row["프레임 수"]);  // CSV 값은 글자라서 숫자로 바꾼다
+    }
+    for (const label in types) {
+      addLine(typeBody, [label, types[label].objects, types[label].frames]);
+    }
+  }
+
+  // 저장된 합계를 서버에서 받아 온다
+  async function load() {
+    const response = await fetch("/api/total");
+    if (!response.ok) throw new Error("합계를 불러오지 못했습니다.");
+    rows = await response.json();
+    show();
+  }
+
+  startButton.addEventListener("click", async () => {
+    startButton.disabled = true;
+    try {
+      // 고른 카메라만, 전체면 하나씩 차례로 계산한다
+      const names = cameraSelect.value ? [cameraSelect.value] : cameraNames;
+      for (const name of names) {
+        statusText.textContent = name + " 영상을 세고 있습니다.";
+        const response = await fetch("/api/total/" + name, { method: "POST" });
+        if (!response.ok) throw new Error(name + " 합계를 내지 못했습니다.");
+        await load();
+      }
+      statusText.textContent = "합계를 냈습니다.";
+    } catch (error) {
+      statusText.textContent = error.message;
+    } finally {
+      startButton.disabled = false;
+    }
+  });
+
+  cameraSelect.addEventListener("change", show);
+  load().catch((error) => { statusText.textContent = error.message; });
 </script>
 {% endblock %}
