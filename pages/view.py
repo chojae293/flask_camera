@@ -2,9 +2,11 @@
 # d55_app4.py 에서 옮겨 올 함수: video, list_cameras, add_camera, delete_camera, list_records, set_record
 # 옮길 때 @app.route 는 @bp.route 로 바꾼다
 import time
+import threading
 from pathlib import Path
 
 import cv2
+import config
 from flask import Blueprint, Response, jsonify, render_template, request
 
 from common.camera import (
@@ -14,7 +16,8 @@ from common.camera import (
     get_hub,
     hubs,
     hubs_lock,
-    watch,
+    model,
+    model_lock,
 )
 
 bp = Blueprint("view", __name__)  # 영상 추가·보기 페이지의 주소 묶음
@@ -23,7 +26,19 @@ ASSET_VIDEOS = {
     "cam1": "small_1.mp4",
     "cam2": "small_2.mp4",
     "cam3": "small_3.mp4",
+    "cam4": "small_4.mp4",
 }
+# Show bundled demo videos in the camera picker even when they are not in config.START_CAMERAS.
+for asset_camera, asset_name in ASSET_VIDEOS.items():
+    if (ASSET_DIR / asset_name).is_file():
+        cameras.setdefault(asset_camera, f"asset:{asset_name}")
+detection_lock = threading.Lock()
+detection_enabled = False
+
+
+def _detection_state() -> bool:
+    with detection_lock:
+        return detection_enabled
 
 
 def _asset_stream(path: Path):
@@ -42,7 +57,68 @@ def _asset_stream(path: Path):
                 capture.set(cv2.CAP_PROP_POS_FRAMES, 0)
                 continue
 
-            encoded, buffer = cv2.imencode(".jpg", frame)
+            preview = frame
+            if _detection_state():
+                with model_lock:
+                    result = model(
+                        frame,
+                        conf=config.CONFIDENCE,
+                        classes=[2, 5],
+                        verbose=False,
+                    )[0]
+                preview = result.plot()
+
+            encoded, buffer = cv2.imencode(".jpg", preview)
+            if encoded:
+                jpeg = buffer.tobytes()
+                length = f"Content-Length: {len(jpeg)}\r\n".encode("ascii")
+                yield (
+                    b"--frame\r\n"
+                    b"Content-Type: image/jpeg\r\n"
+                    + length
+                    + b"\r\n"
+                    + jpeg
+                    + b"\r\n"
+                )
+            time.sleep(frame_delay)
+    finally:
+        capture.release()
+
+
+def _camera_stream(address: str):
+    if "/" in address:
+        url = "http://" + address
+    else:
+        url = config.STREAM_URL.format(address=address)
+    capture = cv2.VideoCapture(
+        url,
+        cv2.CAP_FFMPEG,
+        [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 3000, cv2.CAP_PROP_READ_TIMEOUT_MSEC, 5000],
+    )
+    if not capture.isOpened():
+        capture.release()
+        return
+
+    fps = capture.get(cv2.CAP_PROP_FPS)
+    frame_delay = 1 / fps if fps and fps > 0 else 1 / 10
+    try:
+        while True:
+            ok, frame = capture.read()
+            if not ok:
+                break
+
+            preview = frame
+            if _detection_state():
+                with model_lock:
+                    result = model(
+                        frame,
+                        conf=config.CONFIDENCE,
+                        classes=[2, 5],
+                        verbose=False,
+                    )[0]
+                preview = result.plot()
+
+            encoded, buffer = cv2.imencode(".jpg", preview)
             if encoded:
                 jpeg = buffer.tobytes()
                 length = f"Content-Length: {len(jpeg)}\r\n".encode("ascii")
@@ -62,6 +138,18 @@ def _asset_stream(path: Path):
 @bp.route("/view")
 def index() -> str:  # 반환: 화면 글(HTML)
     return render_template("view.html")
+
+
+@bp.route("/api/detection", methods=["GET", "POST"])
+def set_detection() -> Response | tuple:
+    global detection_enabled
+    if request.method == "POST":
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict) or not isinstance(data.get("on"), bool):
+            return jsonify(error="on 값은 true 또는 false여야 합니다."), 400
+        with detection_lock:
+            detection_enabled = data["on"]
+    return jsonify(enabled=_detection_state())
 
 
 @bp.route("/api/cameras", methods=["GET"])
@@ -143,6 +231,6 @@ def video(name):  # 반환: 영상 응답 / 없는 이름이면 (JSON, 404) 한 
         )
 
     return Response(
-        watch(get_hub(name)),
+        _camera_stream(cameras[name]),
         mimetype="multipart/x-mixed-replace; boundary=frame",
     )
